@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PiPulse Pro — Mainnet Unlock & Quant Forecast</title>
+<style>
+  :root {
+    --bg: #090D16;
+    --card: #111827;
+    --card-border: #1F2937;
+    --text: #F3F4F6;
+    --muted: #9CA3AF;
+    --accent: #F59E0B;
+    --accent-dim: rgba(245, 158, 11, 0.15);
+    --green: #10B981;
+    --green-dim: rgba(16, 185, 129, 0.15);
+    --red: #EF4444;
+    --red-dim: rgba(239, 68, 68, 0.15);
+    --blue: #3B82F6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding: 14px; overflow-x: hidden; }
+  
+  /* Header */
+  .header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--card-border); margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #F59E0B, #D97706); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; color: #090D16; }
+  .title-box h1 { font-size: 17px; font-weight: 700; letter-spacing: 0.3px; }
+  .title-box span { font-size: 11px; color: var(--muted); }
+  
+  .status-bar { display: flex; align-items: center; gap: 10px; }
+  .pill { padding: 5px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; display: flex; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--card-border); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.warn { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .btn-refresh { background: var(--accent); color: #090D16; border: none; padding: 6px 12px; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer; }
+  .btn-refresh:active { opacity: 0.8; }
+
+  /* Top KPI Grid */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  @media (max-width: 768px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 12px; padding: 12px; }
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .kpi-val { font-size: 20px; font-weight: 800; }
+  .kpi-sub { font-size: 11px; margin-top: 4px; color: var(--muted); }
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+
+  /* Main Split Layout for Tablet */
+  .main-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 12px; margin-bottom: 14px; }
+  @media (max-width: 850px) { .main-grid { grid-template-columns: 1fr; } }
+
+  .sec-title { font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  
+  /* Chart Canvas */
+  .chart-wrap { position: relative; width: 100%; height: 220px; background: #0B101B; border-radius: 8px; border: 1px solid #1E293B; overflow: hidden; }
+  canvas { width: 100%; height: 100%; display: block; }
+
+  /* 6-Timeframe Prediction Matrix */
+  .tf-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (max-width: 550px) { .tf-grid { grid-template-columns: repeat(2, 1fr); } }
+  .tf-card { background: #0B101B; border: 1px solid #1E293B; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; }
+  .tf-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .tf-badge { font-size: 11px; font-weight: 800; background: #1F2937; padding: 2px 7px; border-radius: 5px; color: #E5E7EB; }
+  .tf-dir { font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 5px; }
+  .tf-dir.bull { background: var(--green-dim); color: var(--green); }
+  .tf-dir.bear { background: var(--red-dim); color: var(--red); }
+  .tf-price { font-size: 15px; font-weight: 800; margin: 2px 0; }
+  .tf-delta { font-size: 11px; font-weight: 600; }
+  .conf-bar { height: 4px; background: #1F2937; border-radius: 2px; margin-top: 7px; overflow: hidden; }
+  .conf-fill { height: 100%; border-radius: 2px; }
+  .tf-meta { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* Unlock & Mainnet Section */
+  .unlock-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .u-box { background: #0B101B; padding: 8px; border-radius: 8px; border: 1px solid #1E293B; }
+  .u-box .lbl { font-size: 10px; color: var(--muted); }
+  .u-box .val { font-size: 13px; font-weight: 700; margin-top: 2px; color: #F9FAFB; }
+
+  .table-wrap { max-height: 190px; overflow-y: auto; border: 1px solid #1E293B; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th { background: #0F172A; color: var(--muted); text-align: left; padding: 7px 8px; position: sticky; top: 0; font-weight: 600; }
+  td { padding: 7px 8px; border-top: 1px solid #1E293B; }
+  .tag-unlock { background: var(--accent-dim); color: var(--accent); padding: 2px 6px; border-radius: 4px; font-weight: 600; font-size: 10px; }
+  .tag-ok { background: var(--green-dim); color: var(--green); padding: 2px 6px; border-radius: 4px; font-weight: 600; font-size: 10px; }
+
+  /* Auto Audit Log */
+  .audit-header { display: flex; justify-content: space-between; align-items: center; }
+  .accuracy-pill { font-size: 11px; background: var(--green-dim); color: var(--green); padding: 3px 8px; border-radius: 6px; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="brand">
+    <div class="logo">π</div>
+    <div class="title-box">
+      <h1>PiPulse Pro Terminal</h1>
+      <span>Mainnet Explorer (api.mainnet.minepi.com) & Auto-Quant Engine</span>
+    </div>
+  </div>
+  <div class="status-bar">
+    <div class="pill"><div class="dot" id="netDot"></div><span id="netStatus">Đang đồng bộ Mainnet...</span></div>
+    <div class="pill">Cập nhật: <b id="countdown">15s</b></div>
+    <button class="btn-refresh" onclick="syncAll(true)">Làm mới ngay</button>
+  </div>
+</div>
+
+<!-- Top KPI Cards -->
+<div class="kpi-grid">
+  <div class="card">
+    <div class="kpi-label">Giá PI / USDT (OKX Spot)</div>
+    <div class="kpi-val" id="kpiPrice">--</div>
+    <div class="kpi-sub" id="kpiChange">24h: -- | Vol: --</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Mainnet Ledger Mới Nhất</div>
+    <div class="kpi-val" id="kpiLedger">--</div>
+    <div class="kpi-sub" id="kpiLedgerTime">Phí cơ bản: 0.01 π | TPS: --</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Áp Lực Mở Khóa (Unlock Flow)</div>
+    <div class="kpi-val" id="kpiUnlockPressure">--</div>
+    <div class="kpi-sub" id="kpiUnlockSub">Đang quét Claimable Balances...</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Tín Hiệu Tổng Hợp AI</div>
+    <div class="kpi-val" id="kpiSignal">--</div>
+    <div class="kpi-sub" id="kpiIndicators">RSI(14): -- | EMA9/21: --</div>
+  </div>
+</div>
+
+<!-- Main Analytics & 6-Horizon Forecast -->
+<div class="main-grid">
+  <!-- Left: Price Chart + Mainnet Unlock Feed -->
+  <div style="display:flex; flex-direction:column; gap:12px;">
+    <div class="card">
+      <div class="sec-title">
+        <span>BIỂU ĐỒ GIÁ PI/USDT & ĐƯỜNG DỰ BÁO ĐA KHUNG</span>
+        <span style="font-size:11px; color:var(--muted);">OKX 1m/5m Live Feed</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="priceChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">
+        <span>THỐNG KÊ MỞ KHÓA PI (BLOCKEXPLORER.MINEPI.COM/MAINNET)</span>
+        <span id="explorerSource" style="font-size:10px; color:var(--green);">Horizon Mainnet Direct</span>
+      </div>
+      <div class="unlock-stats">
+        <div class="u-box">
+          <div class="lbl">Tổng Cung Đã Migrate</div>
+          <div class="val" id="statMigrated">~6.84B π</div>
+        </div>
+        <div class="u-box">
+          <div class="lbl">Đang Khóa (Locked)</div>
+          <div class="val" id="statLocked">~4.92B π</div>
+        </div>
+        <div class="u-box">
+          <div class="lbl">Mở Khóa 24h Tới (Ước tính)</div>
+          <div class="val" id="statNext24h">-- π</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ledger / Balance ID</th>
+              <th>Số lượng (π)</th>
+              <th>Thời điểm mở khóa</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody id="unlockTableBody">
+            <tr><td colspan="4" style="text-align:center; color:var(--muted);">Đang tải dữ liệu sổ cái từ Horizon Mainnet...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: 6 Timeframe Forecast + Auto Backtest Log -->
+  <div style="display:flex; flex-direction:column; gap:12px;">
+    <div class="card">
+      <div class="sec-title">
+        <span>DỰ ĐOÁN TỰ ĐỘNG 6 MỐC THỜI GIAN</span>
+        <span style="font-size:10px; color:var(--muted);">EMA + RSI + Bollinger + Unlock</span>
+      </div>
+      <div class="tf-grid" id="tfGrid">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <div class="card" style="flex:1;">
+      <div class="sec-title audit-header">
+        <span>NHẬT KÝ ĐỐI SOÁT DỰ ĐOÁN TỰ ĐỘNG</span>
+        <span class="accuracy-pill" id="winRateBadge">Độ chính xác: --%</span>
+      </div>
+      <div class="table-wrap" style="max-height: 225px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Mốc</th>
+              <th>Giá lúc dự báo</th>
+              <th>Mục tiêu</th>
+              <th>Thực tế / Đếm ngược</th>
+              <th>KQ</th>
+            </tr>
+          </thead>
+          <tbody id="auditTableBody">
+            <tr><td colspan="5" style="text-align:center; color:var(--muted);">Hệ thống đang khởi tạo điểm chốt dự báo đầu tiên...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 1. NETWORK BRIDGE (Android Native + Web Fallback)
+// ==========================================
+async function smartFetchJson(url) {
+  try {
+    if (window.AndroidNet && typeof window.AndroidNet.fetchUrl === 'function') {
+      const raw = window.AndroidNet.fetchUrl(url);
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.error) throw new Error(parsed.error);
+      return parsed;
+    } else {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn('Fetch failed:', url, err);
+    return null;
+  }
+}
+
+// ==========================================
+// 2. STATE & STORAGE
+// ==========================================
+const TIMEFRAMES = [
+  { id: '5m',  label: '5 Phút',  ms: 5 * 60 * 1000,   volMult: 0.35 },
+  { id: '15m', label: '15 Phút', ms: 15 * 60 * 1000,  volMult: 0.65 },
+  { id: '30m', label: '30 Phút', ms: 30 * 60 * 1000,  volMult: 0.95 },
+  { id: '1h',  label: '1 Giờ',   ms: 60 * 60 * 1000,  volMult: 1.40 },
+  { id: '4h',  label: '4 Giờ',   ms: 4 * 3600 * 1000, volMult: 2.60 },
+  { id: '1d',  label: '1 Ngày',  ms: 24 * 3600 * 1000,volMult: 5.20 }
+];
+
+let marketCandles = [];
+let currentPrice = 0;
+let unlockPressureScore = 0; // -1 (high sell/unlock pressure) to +0.5 (low unlock)
+let auditLogs = JSON.parse(localStorage.getItem('pipulse_audit_v2') || '[]');
+let lastSnapshotTime = parseInt(localStorage.getItem('pipulse_last_snap') || '0');
+let countdownSec = 15;
+
+// ==========================================
+// 3. TECHNICAL INDICATORS ENGINE
+// ==========================================
+function calcEMA(closes, period) {
+  if (closes.length === 0) return 0;
+  const k = 2 / (period + 1);
+  let ema = closes[0];
+  for (let i = 1; i < closes.length; i++) {
+    ema = closes[i] * k + ema * (1 - k);
+  }
+  return ema;
+}
+
+function calcRSI(closes, period = 14) {
+  if (closes.length <= period) return 50;
+  let gains = 0, losses = 0;
+  for (let i = closes.length - period; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    if (diff >= 0) gains += diff;
+    else losses -= diff;
+  }
+  if (losses === 0) return 100;
+  const rs = (gains / period) / (losses / period);
+  return 100 - (100 / (1 + rs));
+}
+
+function calcATR(candles, period = 14) {
+  if (candles.length < 2) return currentPrice * 0.005;
+  const slice = candles.slice(-period);
+  let sum = 0;
+  for (let i = 1; i < slice.length; i++) {
+    const tr = Math.max(
+      slice[i].h - slice[i].l,
+      Math.abs(slice[i].h - slice[i - 1].c),
+      Math.abs(slice[i].l - slice[i - 1].c)
+    );
+    sum += tr;
+  }
+  return (sum / (slice.length - 1)) || (currentPrice * 0.005);
+}
+
+// ==========================================
+// 4. DATA FETCHERS (OKX + PI MAINNET HORIZON)
+// ==========================================
+async function fetchMarketData() {
+  // OKX Ticker
+  const tickerRes = await smartFetchJson('https://www.okx.com/api/v5/market/ticker?instId=PI-USDT');
+  // OKX 5m Candles (60 bars = 5 hours context)
+  const candleRes = await smartFetchJson('https://www.okx.com/api/v5/market/candles?instId=PI-USDT&bar=5m&limit=60');
+
+  if (tickerRes && tickerRes.data && tickerRes.data[0]) {
+    const t = tickerRes.data[0];
+    currentPrice = parseFloat(t.last);
+    const open24 = parseFloat(t.open24h);
+    const pct24 = open24 ? (((currentPrice - open24) / open24) * 100).toFixed(2) : '0.00';
+    const vol24 = parseFloat(t.volCcy24h || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+
+    const elPrice = document.getElementById('kpiPrice');
+    elPrice.textContent = '$' + currentPrice.toFixed(5);
+    elPrice.className = 'kpi-val ' + (pct24 >= 0 ? 'up' : 'down');
+    document.getElementById('kpiChange').innerHTML = `24h: <b class="${pct24>=0?'up':'down'}">${pct24>=0?'+':''}${pct24}%</b> | Vol: $${vol24}`;
+  }
+
+  if (candleRes && candleRes.data && candleRes.data.length > 0) {
+    // OKX returns newest first -> reverse to chronological
+    marketCandles = candleRes.data.reverse().map(c => ({
+      ts: parseInt(c[0]),
+      o: parseFloat(c[1]),
+      h: parseFloat(c[2]),
+      l: parseFloat(c[3]),
+      c: parseFloat(c[4]),
+      v: parseFloat(c[5])
+    }));
+    if (!currentPrice && marketCandles.length) {
+      currentPrice = marketCandles[marketCandles.length - 1].c;
+    }
+  }
+}
+
+async function fetchMainnetUnlockData() {
+  // Query Pi Network Horizon Mainnet directly (same backend as blockexplorer.minepi.com/mainnet)
+  const ledgerUrl = 'https://api.mainnet.minepi.com/ledgers?order=desc&limit=5';
+  const cbUrl = 'https://api.mainnet.minepi.com/claimable_balances?limit=25';
+  const piscanUnlockUrl = 'https://piscan.net/api/mainnet/unlocks';
+
+  const [ledgerData, cbData, piscanData] = await Promise.all([
+    smartFetchJson(ledgerUrl),
+    smartFetchJson(cbUrl),
+    smartFetchJson(piscanUnlockUrl)
+  ]);
+
+  let totalPendingPi = 0;
+  let immediateUnlockPi = 0;
+  const rows = [];
+  const now = Date.now();
+
+  if (ledgerData && ledgerData._embedded && ledgerData._embedded.records) {
+    const latest = ledgerData._embedded.records[0];
+    document.getElementById('kpiLedger').textContent = '#' + latest.sequence.toLocaleString();
+    const tps = ((latest.successful_transaction_count + latest.operation_count) / 5).toFixed(1);
+    const closedTime = new Date(latest.closed_at).toLocaleTimeString('vi-VN');
+    document.getElementById('kpiLedgerTime').textContent = `Đóng lúc ${closedTime} | ~${tps} ops/s`;
+    document.getElementById('netDot').className = 'dot';
+    document.getElementById('netStatus').textContent = 'Mainnet Live (Horizon)';
+  } else {
+    document.getElementById('netDot').className = 'dot warn';
+    document.getElementById('netStatus').textContent = 'Chế độ dự phòng Cache';
+  }
+
+  if (cbData && cbData._embedded && cbData._embedded.records) {
+    cbData._embedded.records.forEach(rec => {
+      const amt = parseFloat(rec.amount || 0);
+      totalPendingPi += amt;
+      let unlockTimeStr = 'Sẵn sàng Claim';
+      let isImmediate = true;
+
+      if (rec.claimants && rec.claimants[0] && rec.claimants[0].predicate) {
+        const pred = rec.claimants[0].predicate;
+        const predStr = JSON.stringify(pred);
+        const matchTime = predStr.match(/"abs_before":"([^"]+)"/);
+        if (matchTime && matchTime[1]) {
+          const ts = Date.parse(matchTime[1]);
+          if (ts > now) {
+            isImmediate = false;
+            unlockTimeStr = new Date(ts).toLocaleString('vi-VN', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+          }
+        }
+      }
+      if (isImmediate) immediateUnlockPi += amt;
+
+      rows.push({
+        id: rec.id ? (rec.id.slice(0, 8) + '...' + rec.id.slice(-6)) : 'N/A',
+        amount: amt,
+        time: unlockTimeStr,
+        immediate: isImmediate
+      });
+    });
+  }
+
+  // Enrich with PiScan aggregate unlock schedule if available
+  let next24hEst = immediateUnlockPi * 48; // extrapolate sample stream
+  if (piscanData && (piscanData.next_24h || piscanData.daily)) {
+    const val = piscanData.next_24h || (Array.isArray(piscanData.daily) ? piscanData.daily[0]?.amount : 0);
+    if (val > 0) next24hEst = val;
+  }
+
+  document.getElementById('statNext24h').textContent = Math.round(next24hEst).toLocaleString('en-US') + ' π';
+
+  // Calculate Unlock Pressure Factor (-0.35 to +0.20)
+  const ratio = totalPendingPi > 0 ? (immediateUnlockPi / totalPendingPi) : 0.4;
+  unlockPressureScore = (0.45 - ratio) * 0.6;
+
+  const pressureEl = document.getElementById('kpiUnlockPressure');
+  if (ratio > 0.6) {
+    pressureEl.textContent = 'ÁP LỰC XẢ CAO';
+    pressureEl.className = 'kpi-val down';
+    document.getElementById('kpiUnlockSub').textContent = `${Math.round(ratio*100)}% mẫu sổ cái đến hạn mở khóa`;
+  } else if (ratio > 0.35) {
+    pressureEl.textContent = 'TRUNG TÍNH';
+    pressureEl.className = 'kpi-val';
+    document.getElementById('kpiUnlockSub').textContent = `Lưu lượng mở khóa ổn định (${Math.round(ratio*100)}%)`;
+  } else {
+    pressureEl.textContent = 'KHÓA CHẶT (TÍCH CỰC)';
+    pressureEl.className = 'kpi-val up';
+    document.getElementById('kpiUnlockSub').textContent = `Đa số ví tiếp tục khóa dài hạn`;
+  }
+
+  const tbody = document.getElementById('unlockTableBody');
+  if (rows.length > 0) {
+    tbody.innerHTML = rows.slice(0, 12).map(r => `
+      <tr>
+        <td style="font-family:monospace; color:#93C5FD;">${r.id}</td>
+        <td><b>${r.amount.toLocaleString('en-US', {maximumFractionDigits:2})} π</b></td>
+        <td>${r.time}</td>
+        <td><span class="${r.immediate ? 'tag-unlock' : 'tag-ok'}">${r.immediate ? 'Mở khóa ngay' : 'Đang khóa'}</span></td>
+      </tr>
+    `).join('');
+  }
+}
+
+// ==========================================
+// 5. MULTI-HORIZON FORECASTING & AUTO AUDIT
+// ==========================================
+function generateForecasts() {
+  if (!currentPrice || marketCandles.length < 15) return [];
+
+  const closes = marketCandles.map(c => c.c);
+  const ema9 = calcEMA(closes, 9);
+  const ema21 = calcEMA(closes, 21);
+  const rsi = calcRSI(closes, 14);
+  const atr = calcATR(marketCandles, 14);
+
+  // Normalized Momentum Score (-1 to +1)
+  const emaSpread = (ema9 - ema21) / currentPrice;
+  const trendScore = Math.max(-1, Math.min(1, emaSpread * 180));
+  const rsiScore = (rsi - 50) / 50; // >0 bullish, <0 bearish (with mean-reversion dampening at extremes)
+  const dampenedRsi = Math.abs(rsiScore) > 0.5 ? -rsiScore * 0.4 : rsiScore * 0.7;
+
+  const compositeScore = (trendScore * 0.50) + (dampenedRsi * 0.30) + (unlockPressureScore * 0.20);
+
+  // Top Signal Card
+  const sigEl = document.getElementById('kpiSignal');
+  if (compositeScore > 0.08) {
+    sigEl.textContent = 'XU HƯỚNG TĂNG';
+    sigEl.className = 'kpi-val up';
+  } else if (compositeScore < -0.08) {
+    sigEl.textContent = 'XU HƯỚNG GIẢM';
+    sigEl.className = 'kpi-val down';
+  } else {
+    sigEl.textContent = 'ĐI NGANG (SIDEWAY)';
+    sigEl.className = 'kpi-val';
+  }
+  document.getElementById('kpiIndicators').textContent = `RSI(14): ${rsi.toFixed(1)} | EMA9/21: ${ema9 >= ema21 ? 'Cắt lên' : 'Cắt xuống'}`;
+
+  const predictions = TIMEFRAMES.map(tf => {
+    // Expected move scales with ATR and timeframe sqrt multiplier
+    const expectedMove = compositeScore * atr * tf.volMult * 1.45;
+    const targetPrice = Math.max(0.0001, currentPrice + expectedMove);
+    const pctChange = ((targetPrice - currentPrice) / currentPrice) * 100;
+    const isBull = targetPrice >= currentPrice;
+
+    // Confidence score (55% - 88%)
+    const rawConf = 58 + Math.min(28, Math.abs(compositeScore) * 55) - (tf.volMult * 1.2);
+    const confidence = Math.max(52, Math.min(89, Math.round(rawConf)));
+
+    return {
+      ...tf,
+      basePrice: currentPrice,
+      targetPrice,
+      pctChange,
+      isBull,
+      confidence
+    };
+  });
+
+  renderForecastCards(predictions);
+  processAutoAudit(predictions);
+  drawChart(predictions);
+  return predictions;
+}
+
+function renderForecastCards(preds) {
+  const grid = document.getElementById('tfGrid');
+  grid.innerHTML = preds.map(p => `
+    <div class="tf-card">
+      <div class="tf-top">
+        <span class="tf-badge">${p.label}</span>
+        <span class="tf-dir ${p.isBull ? 'bull' : 'bear'}">${p.isBull ? '▲ TĂNG' : '▼ GIẢM'}</span>
+      </div>
+      <div class="tf-price ${p.isBull ? 'up' : 'down'}">$${p.targetPrice.toFixed(5)}</div>
+      <div class="tf-delta ${p.isBull ? 'up' : 'down'}">${p.pctChange >= 0 ? '+' : ''}${p.pctChange.toFixed(2)}%</div>
+      <div class="conf-bar">
+        <div class="conf-fill" style="width:${p.confidence}%; background:${p.isBull ? 'var(--green)' : 'var(--red)'};"></div>
+      </div>
+      <div class="tf-meta">
+        <span>Tin cậy: ${p.confidence}%</span>
+        <span>${new Date(Date.now() + p.ms).toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'})}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function processAutoAudit(preds) {
+  const now = Date.now();
+  // Create a new batch of tracked predictions every 5 minutes
+  if (now - lastSnapshotTime >= 5 * 60 * 1000 || auditLogs.length === 0) {
+    preds.forEach(p => {
+      auditLogs.unshift({
+        id: now + '_' + p.id,
+        tfLabel: p.label,
+        createdAt: now,
+        dueAt: now + p.ms,
+        basePrice: p.basePrice,
+        targetPrice: p.targetPrice,
+        isBull: p.isBull,
+        actualPrice: null,
+        status: 'PENDING' // PENDING, WIN, LOSS
+      });
+    });
+    auditLogs = auditLogs.slice(0, 36); // Keep latest 36 records
+    lastSnapshotTime = now;
+    localStorage.setItem('pipulse_last_snap', String(lastSnapshotTime));
+  }
+
+  // Evaluate due predictions automatically
+  let wins = 0, settled = 0;
+  auditLogs.forEach(item => {
+    if (item.status === 'PENDING' && now >= item.dueAt && currentPrice > 0) {
+      item.actualPrice = currentPrice;
+      const actualBull = currentPrice >= item.basePrice;
+      item.status = (actualBull === item.isBull) ? 'WIN' : 'LOSS';
+    }
+    if (item.status !== 'PENDING') {
+      settled++;
+      if (item.status === 'WIN') wins++;
+    }
+  });
+
+  localStorage.setItem('pipulse_audit_v2', JSON.stringify(auditLogs));
+
+  const rate = settled > 0 ? Math.round((wins / settled) * 100) : 0;
+  document.getElementById('winRateBadge').textContent = settled > 0
+    ? `Độ chính xác: ${rate}% (${wins}/${settled})`
+    : `Đang theo dõi ${auditLogs.length} lệnh`;
+
+  const tbody = document.getElementById('auditTableBody');
+  tbody.innerHTML = auditLogs.slice(0, 12).map(item => {
+    const remMs = Math.max(0, item.dueAt - now);
+    const remMin = Math.ceil(remMs / 60000);
+    const statusHtml = item.status === 'PENDING'
+      ? `<span style="color:var(--accent);">Còn ${remMin}p</span>`
+      : (item.status === 'WIN'
+          ? `<span class="tag-ok">ĐÚNG</span>`
+          : `<span class="tf-dir bear">SAI</span>`);
+
+    const actualStr = item.actualPrice
+      ? `$${item.actualPrice.toFixed(5)}`
+      : `Mục tiêu ${new Date(item.dueAt).toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'})}`;
+
+    return `
+      <tr>
+        <td><b>${item.tfLabel}</b></td>
+        <td>$${item.basePrice.toFixed(5)}</td>
+        <td class="${item.isBull ? 'up' : 'down'}">$${item.targetPrice.toFixed(5)}</td>
+        <td>${actualStr}</td>
+        <td>${statusHtml}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// ==========================================
+// 6. CANVAS CHART RENDERER
+// ==========================================
+function drawChart(preds) {
+  const canvas = document.getElementById('priceChart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width;
+  const H = rect.height;
+  ctx.clearRect(0, 0, W, H);
+
+  if (marketCandles.length < 5) return;
+
+  const recent = marketCandles.slice(-40);
+  const projPrices = preds.map(p => p.targetPrice);
+  const allVals = [...recent.map(c => c.h), ...recent.map(c => c.l), ...projPrices];
+  const minP = Math.min(...allVals) * 0.999;
+  const maxP = Math.max(...allVals) * 1.001;
+  const range = (maxP - minP) || 0.0001;
+
+  const padL = 12, padR = 68, padT = 16, padB = 22;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const histW = plotW * 0.72;
+  const projW = plotW * 0.28;
+
+  const toY = val => padT + plotH - ((val - minP) / range) * plotH;
+
+  // Grid lines
+  ctx.strokeStyle = '#1E293B';
+  ctx.lineWidth = 1;
+  ctx.font = '10px monospace';
+  ctx.fillStyle = '#64748B';
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + (plotH / 4) * i;
+    const pVal = maxP - (range / 4) * i;
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(W - padR, y);
+    ctx.stroke();
+    ctx.fillText(pVal.toFixed(5), W - padR + 6, y + 3);
+  }
+
+  // Historical Price Line + Gradient Fill
+  const grad = ctx.createLinearGradient(0, padT, 0, H - padB);
+  grad.addColorStop(0, 'rgba(245, 158, 11, 0.28)');
+  grad.addColorStop(1, 'rgba(245, 158, 11, 0.0)');
+
+  ctx.beginPath();
+  recent.forEach((c, idx) => {
+    const x = padL + (idx / (recent.length - 1)) * histW;
+    const y = toY(c.c);
+    if (idx === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#F59E0B';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Fill area
+  ctx.lineTo(padL + histW, H - padB);
+  ctx.lineTo(padL, H - padB);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Projection Fan (5m -> 1d)
+  const lastX = padL + histW;
+  const lastY = toY(currentPrice);
+
+  ctx.setLineDash([4, 4]);
+  preds.forEach((p, idx) => {
+    const px = lastX + ((idx + 1) / preds.length) * projW;
+    const py = toY(p.targetPrice);
+    ctx.beginPath();
+    ctx.moveTo(lastX, lastY);
+    ctx.lineTo(px, py);
+    ctx.strokeStyle = p.isBull ? '#10B981' : '#EF4444';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(px, py, 3, 0, Math.PI * 2);
+    ctx.fillStyle = p.isBull ? '#10B981' : '#EF4444';
+    ctx.fill();
+  });
+  ctx.setLineDash([]);
+}
+
+// ==========================================
+// 7. AUTO LOOP
+// ==========================================
+async function syncAll(manual = false) {
+  if (manual) document.getElementById('netStatus').textContent = 'Đang làm mới...';
+  await Promise.all([fetchMarketData(), fetchMainnetUnlockData()]);
+  generateForecasts();
+  countdownSec = 15;
+}
+
+setInterval(() => {
+  countdownSec--;
+  if (countdownSec <= 0) {
+    syncAll(false);
+  }
+  document.getElementById('countdown').textContent = countdownSec + 's';
+}, 1000);
+
+window.addEventListener('resize', () => generateForecasts());
+syncAll(false);
+</script>
+</body>
+</html>
