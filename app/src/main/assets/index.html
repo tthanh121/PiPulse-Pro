@@ -304,9 +304,8 @@ function calcATR(candles, period = 14) {
 // 4. DATA FETCHERS (OKX + PI MAINNET HORIZON)
 // ==========================================
 async function fetchMarketData() {
-  // OKX Ticker
+  // Nguồn 1: OKX
   const tickerRes = await smartFetchJson('https://www.okx.com/api/v5/market/ticker?instId=PI-USDT');
-  // OKX 5m Candles (60 bars = 5 hours context)
   const candleRes = await smartFetchJson('https://www.okx.com/api/v5/market/candles?instId=PI-USDT&bar=5m&limit=60');
 
   if (tickerRes && tickerRes.data && tickerRes.data[0]) {
@@ -315,25 +314,41 @@ async function fetchMarketData() {
     const open24 = parseFloat(t.open24h);
     const pct24 = open24 ? (((currentPrice - open24) / open24) * 100).toFixed(2) : '0.00';
     const vol24 = parseFloat(t.volCcy24h || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
-
-    const elPrice = document.getElementById('kpiPrice');
-    elPrice.textContent = '$' + currentPrice.toFixed(5);
-    elPrice.className = 'kpi-val ' + (pct24 >= 0 ? 'up' : 'down');
-    document.getElementById('kpiChange').innerHTML = `24h: <b class="${pct24>=0?'up':'down'}">${pct24>=0?'+':''}${pct24}%</b> | Vol: $${vol24}`;
+    updatePriceUI(currentPrice, pct24, vol24, 'OKX Spot');
+  } else {
+    // Nguồn 2: Bitget Public API (không bị chặn tại VN)
+    const bgTicker = await smartFetchJson('https://api.bitget.com/api/v2/spot/market/tickers?symbol=PIUSDT');
+    if (bgTicker && bgTicker.data && bgTicker.data[0]) {
+      const b = bgTicker.data[0];
+      currentPrice = parseFloat(b.lastPr);
+      const pct24 = (parseFloat(b.change24h || 0) * 100).toFixed(2);
+      const vol24 = parseFloat(b.usdtVolume || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+      updatePriceUI(currentPrice, pct24, vol24, 'Bitget Spot');
+    }
   }
 
   if (candleRes && candleRes.data && candleRes.data.length > 0) {
-    // OKX returns newest first -> reverse to chronological
     marketCandles = candleRes.data.reverse().map(c => ({
-      ts: parseInt(c[0]),
-      o: parseFloat(c[1]),
-      h: parseFloat(c[2]),
-      l: parseFloat(c[3]),
-      c: parseFloat(c[4]),
-      v: parseFloat(c[5])
+      ts: parseInt(c[0]), o: parseFloat(c[1]), h: parseFloat(c[2]), l: parseFloat(c[3]), c: parseFloat(c[4]), v: parseFloat(c[5])
     }));
-    if (!currentPrice && marketCandles.length) {
-      currentPrice = marketCandles[marketCandles.length - 1].c;
+  } else {
+    // Nến 5m dự phòng từ Bitget
+    const bgCandles = await smartFetchJson('https://api.bitget.com/api/v2/spot/market/candles?symbol=PIUSDT&granularity=5min&limit=60');
+    if (bgCandles && bgCandles.data && bgCandles.data.length > 0) {
+      marketCandles = bgCandles.data.map(c => ({
+        ts: parseInt(c[0]), o: parseFloat(c[1]), h: parseFloat(c[2]), l: parseFloat(c[3]), c: parseFloat(c[4]), v: parseFloat(c[5])
+      }));
+    }
+  }
+  if (!currentPrice && marketCandles.length) currentPrice = marketCandles[marketCandles.length - 1].c;
+}
+
+function updatePriceUI(price, pct24, vol24, source) {
+  const elPrice = document.getElementById('kpiPrice');
+  elPrice.textContent = '$' + price.toFixed(5);
+  elPrice.className = 'kpi-val ' + (parseFloat(pct24) >= 0 ? 'up' : 'down');
+  document.getElementById('kpiChange').innerHTML = `24h: <b class="${parseFloat(pct24)>=0?'up':'down'}">${parseFloat(pct24)>=0?'+':''}${pct24}%</b> | Vol: $${vol24} (${source})`;
+}
     }
   }
 }
